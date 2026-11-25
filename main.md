@@ -1,0 +1,630 @@
+# thephix 简易板子
+
+## 模板
+
+### 数据结构
+
+#### 并查集
+
+```cpp
+std::vector<int> p(n + 1);
+std::iota(p.begin(), p.end(), 0);
+auto find = [&](auto&& find, int u) {
+  if (p[u] == u) return u;
+  return p[u] = find(find, p[u]);
+};
+/* merge v into u */
+auto merge = [&](int u, int v) {
+  u = find(find, u), v = find(find, v);
+  if (u == v) return false;
+  p[v] = u;
+};
+```
+
+#### 带权并查集
+
+```cpp
+std::vector<int> p(n + 1);
+std::vector<G> d(n + 1);
+std::iota(p.begin(), p.end(), 0);
+auto find = [&](auto&& find, int u) {
+  if (p[u] == u) return u;
+  int rt = find(find, p[u]);
+  d[u] = d[u] + d[p[u]];
+  p[u] = rt;
+  return rt;
+};
+/* return u -> v */
+auto query = [&](int u, int v) -> std::optional<G> {
+  if (find(find, u) != find(find, v)) {
+    return std::nullopt;
+  }
+  return d[u] - d[v];
+};
+/* merge v into u, satisfy query(u, v) == w */
+auto merge = [&](int u, int v, G w) {
+  int ru = find(find, u), rv = find(find, v);
+  if (ru == rv) return false;
+  p[rv] = ru;
+  d[rv] = -d[v] - w + d[u];
+  return true;
+};
+```
+
+#### 树状数组
+
+```cpp
+std::vector<i64> tr(n + 1);
+auto add = [&](int p, i64 x) {
+  for (; p <= n; p += p & -p) {
+    tr[p] += x;
+  }
+};
+auto sum = [&](int p) {
+  i64 s = 0;
+  for (; p; p -= p & -p) {
+    s += tr[p];
+  }
+  return s;
+};
+auto lower_bound = [&](i64 k) {
+
+};
+auto upper_bound = [&](i64 k) {
+
+};
+```
+
+#### 单点修改线段树
+
+```cpp
+#define ls u << 1
+#define rs u << 1 | 1
+struct segment_tree {
+  int n;
+  std::vector<Info> info;
+  void pull(int u) {
+    info[u] = info[ls] + info[rs];
+  }
+  segment_tree(int n, auto&& fn) : n(n), info(4 << std::__lg(n)) {
+    auto dfs = [&](auto&& dfs, int u, int l, int r) {
+      if (l == r) {
+        info[u] = fn(l);
+        return;
+      }
+      int m = (l + r) / 2;
+      dfs(dfs, ls, l, m);
+      dfs(dfs, rs, m + 1, r);
+      pull(u);
+    };
+    dfs(dfs, 1, 1, n);
+  }
+  void modify(int p, auto&& fn) {
+    auto dfs = [&](auto&& dfs, int u, int l, int r) {
+      if (l == r) {
+        fn(info[u]);
+        return;
+      }
+      int m = (l + r) / 2;
+      if (p <= m) dfs(dfs, ls, l, m);
+      else dfs(dfs, rs, m + 1, r);
+      pull(u);
+    };
+    dfs(dfs, 1, 1, n);
+  }
+  Info query(int x, int y) {
+    auto dfs = [&](auto&& dfs, int u, int l, int r) {
+      if (x <= l && r <= y) {
+        return info[u];
+      }
+      int m = (l + r) / 2;
+      if (y <= m) return dfs(dfs, ls, l, m);
+      if (x >= m + 1) return dfs(dfs, rs, m + 1, r);
+      return dfs(dfs, ls, l, m) + dfs(dfs, rs, m + 1, r);
+    };
+    return dfs(dfs, 1, 1, n);
+  }
+};
+#undef ls
+#undef rs
+```
+
+#### 区间修改线段树
+
+```cpp
+#define ls u << 1
+#define rs u << 1 | 1
+struct segment_tree {
+  int n;
+  std::vector<Info> info;
+  std::vector<Tag> tag;
+  void pull(int u) {
+    info[u] = info[ls] + info[rs];
+  }
+  void apply(int u, const Tag& v) {
+    info[u].apply(v);
+    tag[u].apply(v);
+  }
+  void push(int u) {
+    apply(ls, tag[u]);
+    apply(rs, tag[u]);
+    tag[u] = Tag{};
+  }
+  segment_tree(int n, auto&& fn) : n(n), info(4 << std::__lg(n)), tag(4 << std::__lg(n)) {
+    auto dfs = [&](auto&& dfs, int u, int l, int r) {
+      if (l == r) {
+        info[u] = fn(l);
+        return;
+      }
+      int m = (l + r) / 2;
+      dfs(dfs, ls, l, m);
+      dfs(dfs, rs, m + 1, r);
+      pull(u);
+    };
+    dfs(dfs, 1, 1, n);
+  }
+  void modify(int p, auto&& fn) {
+    auto dfs = [&](auto&& dfs, int u, int l, int r) {
+      if (l == r) {
+        fn(info[u]);
+        return;
+      }
+      push(u);
+      int m = (l + r) / 2;
+      if (p <= m) dfs(dfs, ls, l, m);
+      else dfs(dfs, rs, m + 1, r);
+      pull(u);
+    };
+    dfs(dfs, 1, 1, n);
+  }
+  void modify(int x, int y, const Tag& v) {
+    auto dfs = [&](auto&& dfs, int u, int l, int r) {
+      if (x <= l && r <= y) {
+        apply(u, v);
+        return;
+      }
+      push(u);
+      int m = (l + r) / 2;
+      if (x <= m) dfs(dfs, ls, l, m);
+      if (y >= m + 1) dfs(dfs, rs, m + 1, r);
+      pull(u);
+    };
+    dfs(dfs, 1, 1, n);
+  }
+  Info query(int x, int y) {
+    auto dfs = [&](auto&& dfs, int u, int l, int r) {
+      if (x <= l && r <= y) {
+        return info[u];
+      }
+      push(u);
+      int m = (l + r) / 2;
+      if (y <= m) return dfs(dfs, ls, l, m);
+      if (x >= m + 1) return dfs(dfs, rs, m + 1, r);
+      return dfs(dfs, ls, l, m) + dfs(dfs, rs, m + 1, r);
+    };
+    return dfs(dfs, 1, 1, n);
+  }
+};
+#undef ls
+#undef rs
+```
+
+#### 线段树上二分
+
+使用方法：维护 `last`，如果 `check(last + info) = true`，则 `last = last + info` （或 `last = info + last`），`fn` 函数 `return true;` 否则直接 `return false;`。
+
+- `find_l` 返回从左往右第一个 `!check(x, p)` 的位置 `p`，不存在则返回 `y + 1`
+- `find_r` 返回从右往左第一个 `!check(p, y)` 的位置 `p`，不存在则返回 `x - 1`
+
+例子：
+
+```cpp
+auto greater = [&x](const Info& info) {
+  return info.max <= x;
+};
+auto kth = [&k](const Info& info) {
+  if (info.cnt < k) {
+    k -= info.cnt;
+    return true;
+  }
+  return false;
+};
+```
+
+```cpp
+int find_l(int x, int y, auto&& fn) {
+  auto dfs = [&](auto&& dfs, int u, int l, int r) {
+    if (x <= l && r <= y && fn(info[u])) return r + 1;
+    if (l == r) return l;
+    push(u);
+    int m = (l + r) / 2;
+    if (y <= m) return dfs(dfs, ls, l, m);
+    if (x >= m + 1) return dfs(dfs, rs, m + 1, r);
+    int p = dfs(dfs, ls, l, m);
+    if (p == m + 1) return dfs(dfs, rs, m + 1, r);
+    return p;
+  };
+  return dfs(dfs, 1, 1, n);
+}
+int find_r(int x, int y, auto&& fn) {
+  auto dfs = [&](auto&& dfs, int u, int l, int r) {
+    if (x <= l && r <= y && fn(info[u])) return l - 1;
+    if (l == r) return l;
+    push(u);
+    int m = (l + r) / 2;
+    if (y <= m) return dfs(dfs, ls, l, m);
+    if (x >= m + 1) return dfs(dfs, rs, m + 1, r);
+    int p = dfs(dfs, rs, m + 1, r);
+    if (p == m) return dfs(dfs, ls, l, m);
+    return p;
+  };
+  return dfs(dfs, 1, 1, n);
+}
+```
+
+#### 单侧递归线段树
+
+```cpp
+
+```
+
+#### 线段树合并
+
+#### 线段树分裂
+
+### 字符串
+
+#### 哈希
+
+```cpp
+struct Hash {
+  int base;
+  std::vector<i64> h;
+
+  Hash(int base, int n) : base(base), h(n + 1) {
+    h[0] = 1;
+    for (int i = 1; i <= n; ++i) {
+      h[i] = h[i - 1] * base % mod;
+    }
+  }
+
+  auto get(std::string_view s) {
+    int n = s.size();
+    std::vector<i64> f(n + 1);
+    for (int i = 1; i <= n; ++i) {
+      f[i] = (f[i - 1] * base + s[i - 1]) % mod;
+    }
+    return f;
+  }
+
+  i64 query(const std::vector<i64>& f, int l, int r) {
+    if (l > r) return 0;
+    i64 x = f[r] - f[l - 1] * h[r - l + 1] % mod;
+    return x < 0 ? x + mod : x;
+  }
+};
+```
+
+#### kmp
+
+fail[x] 为长度 x 的前缀的最长真 border 长度
+
+```cpp
+auto get_fail(const std::string& s) {
+  int n = s.size();
+  std::vector<int> fail(n + 1);
+  for (int i = 1, j = 0; i < n; ++i) {
+    while (j && s[i] != s[j]) j = fail[j];
+    fail[i + 1] = j += (s[i] == s[j]);
+  }
+  return fail;
+};
+```
+
+### 树
+
+#### 树上倍增
+
+```cpp
+std::vector<int> dep(n + 1);
+std::vector fa(std::__lg(n) + 1, std::vector<int>(n + 1));
+[&](this auto&& dfs, int u) -> void {
+  dep[u] = dep[fa[0][u]] + 1;
+  for (const int& v : adj[u]) {
+    if (v == fa[0][u]) continue;
+    fa[0][v] = u;
+    dfs(v);
+  }
+}(rt);
+for (int i = 1; i <= std::__lg(n); ++i) {
+  for (int u = 1; u <= n; ++u) {
+    fa[i][u] = fa[i - 1][fa[i - 1][u]];
+  }
+}
+
+auto lca = [&](int u, int v) {
+  if (dep[u] < dep[v]) std::swap(u, v);
+  while (dep[u] != dep[v]) {
+    u = fa[std::__lg(dep[u] - dep[v])][u];
+  }
+  if (u == v) return u;
+  for (int i = std::__lg(n); i >= 0; --i) {
+    if (fa[i][u] != fa[i][v]) {
+      u = fa[i][u], v = fa[i][v];
+    }
+  }
+  return fa[0][u];
+};
+```
+
+#### O(1) LCA
+
+```cpp
+int idx = 0;
+std::vector<int> fa(n + 1), dep(n + 1), dfn(n + 1);
+std::vector st(std::__lg(n) + 1, std::vector<int>(n + 1));
+[&](this auto&& dfs, int u) -> void {
+  st[0][dfn[u] = ++idx] = u;
+  dep[u] = dep[fa[u]] + 1;
+  for (auto v : adj[u]) {
+    if (v == fa[u]) continue;
+    fa[v] = u;
+    dfs(v);
+  }
+}(rt);
+
+auto merge = [&](int u, int v) {
+  return dep[u] < dep[v] ? u : v;
+};
+
+for (int i = 1; i <= std::__lg(n); ++i) {
+  for (int j = 1; j + (1 << i) - 1 <= n; ++j) {
+    st[i][j] = merge(st[i - 1][j], st[i - 1][j + (1 << (i - 1))]);
+  }
+}
+
+auto lca = [&](int u, int v) {
+  if (u == v) return u;
+  int du = dfn[u], dv = dfn[v];
+  if (du > dv) std::swap(du, dv);
+  int k = std::__lg(dv - du);
+  return fa[merge(st[k][du + 1], st[k][dv - (1 << k) + 1])];
+};
+```
+
+#### 树链剖分
+
+```cpp
+struct HLD {
+  int n = 0, idx = 0;
+  std::vector<std::vector<int>> adj;
+  std::vector<int> dfn, idfn, siz, fa, top, dep;
+  HLD(int n) : n(n), adj(n + 1), dfn(n + 1), idfn(n + 1), siz(n + 1), fa(n + 1), top(n + 1), dep(n + 1) {}
+
+  void add(int u, int v) {
+    adj[u].push_back(v);
+    adj[v].push_back(u);
+  }
+  void work(int rt = 1) {
+    top[rt] = rt;
+    [&](this auto&& dfs, int u) {
+      if (fa[u] != 0) {
+        adj[u].erase(std::find(adj[u].begin(), adj[u].end(), fa[u]));
+      }
+      siz[u] = 1;
+      for (auto& v : adj[u]) {
+        dep[v] = dep[fa[v] = u] + 1;
+        dfs(v);
+        siz[u] += siz[v];
+        if (siz[v] > siz[adj[u][0]]) {
+          std::swap(v, adj[u][0]);
+        }
+      }
+    }(rt);
+    [&](this auto&& dfs, int u) {
+      dfn[u] = ++idx;
+      idfn[idx] = u;
+      for (auto& v : adj[u]) {
+        top[v] = v == adj[u][0] ? top[u] : v;
+        dfs(v);
+      }
+    }(rt);
+  }
+
+  int lca(int u, int v) {
+    while (top[u] != top[v]) {
+      if (dep[top[u]] > dep[top[v]]) {
+        u = fa[top[u]];
+      } else {
+        v = fa[top[v]];
+      }
+    }
+    return dep[u] < dep[v] ? u : v;
+  }
+
+  int up(int u, int k) {
+    assert(dep[u] >= k);
+    int d = dep[u] - k;
+    while (dep[top[u]] > d) {
+      u = fa[top[u]];
+    }
+    return idfn[dfn[u] - dep[u] + d];
+  }
+
+  /* 若为查询，需要在 lambda 中手动记录答案 */
+  void subtree(int u, auto&& fn) {
+    fn(dfn[u], dfn[u] + siz[u] - 1);
+  }
+
+  /**
+   * 若为查询，需要在 lambda 中手动记录答案
+   * 累加存在顺序的复杂情况（如矩阵不满足交换律）建议手动处理
+   */
+  void path(int u, int v, auto&& fn) {
+    while (top[u] != top[v]) {
+      if (dep[top[u]] > dep[top[v]]) {
+        fn(dfn[top[u]], dfn[u]);
+        u = fa[top[u]];
+      } else {
+        fn(dfn[top[v]], dfn[v]);
+        v = fa[top[v]];
+      }
+    }
+    if (dep[u] < dep[v]) {
+      fn(dfn[u], dfn[v]);
+    } else {
+      fn(dfn[v], dfn[u]);
+    }
+  }
+};
+```
+
+#### 换根树上结论
+
+需要注意 adj 中需要剔除 fa。
+
+```cpp
+for (int u = 1; u <= n; ++u) {
+  adj[u].erase(std::find(adj[u].begin(), adj[u].end(), fa[u]));
+}
+```
+
+```cpp
+int rooted_lca(int rt, int u, int v) {
+  return lca(rt, u) ^ lca(rt, v) ^ lca(u, v);
+}
+int rooted_fa(int rt, int u) {
+  if (rt == u) return u;
+  if (dfn[rt] < dfn[u] || dfn[rt] >= dfn[u] + siz[u]) {
+    return fa[u];
+  }
+  return *std::prev(std::partition_point(adj[u].begin(), adj[u].end(), [&](int x) {
+    return dfn[x] <= dfn[rt];
+  }));
+}
+int rooted_size(int rt, int u) {
+  if (u == rt) return n;
+  if (dfn[rt] < dfn[u] || dfn[rt] >= dfn[u] + siz[u]) {
+    return siz[u];
+  }
+  return n - siz[rooted_fa(rt, u)];
+}
+```
+
+#### 长链剖分求 k 级祖先
+
+```cpp
+std::vector<int> son(n + 1), ht(n + 1, 1);
+std::vector fa(std::__lg(n) + 1, std::vector<int>(n + 1));
+[&](this auto&& dfs, int u) -> void {
+  for (int v : adj[u]) {
+    if (v == fa[0][u]) continue;
+    fa[0][v] = u;
+    dfs(v);
+    if (ht[u] < ht[v] + 1) {
+      ht[u] = ht[v] + 1;
+      son[u] = v;
+    }
+  }
+}(rt);
+
+std::vector<int> top(n + 1);
+std::vector<std::vector<int>> up(n + 1), down(n + 1);
+for (int u = 1; u <= n; ++u) {
+  if (son[fa[0][u]] != u) {
+    up[u].reserve(ht[u]), down[u].reserve(ht[u]);
+    for (int i = 1, x = u, y = u; i <= ht[u]; ++i) {
+      top[y] = u;
+      up[u].push_back(x), x = fa[0][x];
+      down[u].push_back(y), y = son[y];
+    }
+  }
+}
+for (int i = 1; i <= std::__lg(n); ++i) {
+  for (int j = 1; j <= n; ++j) {
+    fa[i][j] = fa[i - 1][fa[i - 1][j]];
+  }
+}
+
+auto query = [&](int u, int k) {
+  if (k == 0) return u;
+  int x = std::__lg(k);
+  k -= 1 << x, u = fa[x][u];
+  k -= ht[top[u]] - ht[u], u = top[u];
+  if (k < 0) u = down[u][-k];
+  else if (k > 0) u = up[u][k];
+  return u;
+};
+```
+
+#### 长链剖分优化 dp
+
+考虑重儿子优先遍历，则区间 $[dfn[u], dfn[u] + ht[u] - 1]$ 自然表达了答案链。如果需要特殊的转移（例如 2025_ICPC_NanJing_Regional）则可以使用 `std::deque` 和 `std::move` 实现。
+
+## 能让我有记忆的例题
+
+### P2375 动物园
+
+求最长不重叠 border 的长度
+
+```cpp
+auto get_trans(const std::string& s) {
+  int n = s.size();
+  auto fail = get_fail(s);
+  std::vector<int> trans(n + 1);
+  for (int i = 1, j = 0; i < n; ++i) {
+    while (j && s[i] != s[j]) j = fail[j];
+    j += s[i] == s[j];
+    while (2 * j > i + 1) j = fail[j];
+    trans[i + 1] = j;
+  }
+  return trans;
+}
+```
+
+### 2024_ICPC_Online(2)_C 在线 z 函数
+
+在线求 z 函数
+
+```cpp
+vector<int> a(n), k(n);
+/* up[i] 表示 border 树上最近祖先节点，满足（下一个字符）是不同的 */
+vector<int> fail(n + 1), up(n + 1);
+/* 把 tot 考虑成所有的还未停止延长 z_function 的串的权值和 */
+i64 ans = 0, tot = 0;
+for (int i = 0, j = 0; i < n; ++i) {
+  int s, x;
+  cin >> s >> x >> k[i];
+  a[i] = s = (s + ans) % n;
+  if (i == 0 || s == a[0]) {
+    /* 新增一个尚未停止的串 */
+    tot += k[i];
+  }
+  if (i != 0) {
+    up[i] = a[i] == a[j] ? up[j] : j;
+    /* 考虑 s[1:i] 的所有 border，该 border 可能会被取消 tot 的资格 */
+    for (int u = up[i]; u; u = a[u] == s ? up[u] : fail[u]) {
+      /* 通过 up 快速跳过一段不需要被取消 tot 树上连续段 */
+      if (a[u] == s) continue;
+      tot -= k[i - u];
+    }
+    /* 维护新的 fail，未被取消 tot 资格的原 border 可以通过一次 a[i + 1] 延长被计算为新 border */
+    while (j && a[i] != a[j]) j = fail[j];
+    fail[i + 1] = j += (a[i] == a[j]);
+  }
+  ans += tot * x;
+  cout << ans << "\n";
+}
+```
+
+### 2025_HDU_AppleTree
+
+路径上轻边数量为 log，意味着轻儿子数量为 log。对于重儿子暴力维护，轻儿子的答案寄存在父节点上。即可使用树剖做相邻修改。
+
+本题存在树剖+线段树维护转移矩阵的解法。
+
+### 2025_ICPC_NanChang_Invitational_L
+
+### 2025_ICPC_ShangHai_Regional_K
+
+单侧递归线段树本质线段树上二分 trick。
