@@ -2,6 +2,22 @@
 
 ## 模板
 
+### 其他
+
+#### 随机数
+
+```cpp
+struct split_mix {
+  u64 operator()(u64 x) const {
+    static const u64 seed = std::random_device{}();
+    x += seed;
+    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9;
+    x = (x ^ (x >> 27)) * 0x94d049bb133111eb;
+    return x ^ (x >> 31);
+  }
+};
+```
+
 ### 数据结构
 
 #### 并查集
@@ -9,10 +25,12 @@
 ```cpp
 std::vector<int> p(n + 1);
 std::iota(p.begin(), p.end(), 0);
+
 auto find = [&](auto&& find, int u) {
   if (p[u] == u) return u;
   return p[u] = find(find, p[u]);
 };
+
 /* merge v into u */
 auto merge = [&](int u, int v) {
   u = find(find, u), v = find(find, v);
@@ -27,6 +45,7 @@ auto merge = [&](int u, int v) {
 std::vector<int> p(n + 1);
 std::vector<G> d(n + 1);
 std::iota(p.begin(), p.end(), 0);
+
 auto find = [&](auto&& find, int u) {
   if (p[u] == u) return u;
   int rt = find(find, p[u]);
@@ -34,6 +53,7 @@ auto find = [&](auto&& find, int u) {
   p[u] = rt;
   return rt;
 };
+
 /* return u -> v */
 auto query = [&](int u, int v) -> std::optional<G> {
   if (find(find, u) != find(find, v)) {
@@ -41,6 +61,7 @@ auto query = [&](int u, int v) -> std::optional<G> {
   }
   return d[u] - d[v];
 };
+
 /* merge v into u, satisfy query(u, v) == w */
 auto merge = [&](int u, int v, G w) {
   int ru = find(find, u), rv = find(find, v);
@@ -60,6 +81,7 @@ auto add = [&](int p, i64 x) {
     tr[p] += x;
   }
 };
+
 auto sum = [&](int p) {
   i64 s = 0;
   for (; p; p -= p & -p) {
@@ -67,9 +89,11 @@ auto sum = [&](int p) {
   }
   return s;
 };
+
 auto lower_bound = [&](i64 k) {
 
 };
+
 auto upper_bound = [&](i64 k) {
 
 };
@@ -83,9 +107,11 @@ auto upper_bound = [&](i64 k) {
 struct segment_tree {
   int n;
   std::vector<Info> info;
+
   void pull(int u) {
     info[u] = info[ls] + info[rs];
   }
+
   segment_tree(int n, auto&& fn) : n(n), info(4 << std::__lg(n)) {
     auto dfs = [&](auto&& dfs, int u, int l, int r) {
       if (l == r) {
@@ -99,6 +125,7 @@ struct segment_tree {
     };
     dfs(dfs, 1, 1, n);
   }
+
   void modify(int p, auto&& fn) {
     auto dfs = [&](auto&& dfs, int u, int l, int r) {
       if (l == r) {
@@ -112,6 +139,7 @@ struct segment_tree {
     };
     dfs(dfs, 1, 1, n);
   }
+
   Info query(int x, int y) {
     auto dfs = [&](auto&& dfs, int u, int l, int r) {
       if (x <= l && r <= y) {
@@ -138,18 +166,22 @@ struct segment_tree {
   int n;
   std::vector<Info> info;
   std::vector<Tag> tag;
+
   void pull(int u) {
     info[u] = info[ls] + info[rs];
   }
+
   void apply(int u, const Tag& v) {
     info[u].apply(v);
     tag[u].apply(v);
   }
+
   void push(int u) {
     apply(ls, tag[u]);
     apply(rs, tag[u]);
     tag[u] = Tag{};
   }
+
   segment_tree(int n, auto&& fn) : n(n), info(4 << std::__lg(n)), tag(4 << std::__lg(n)) {
     auto dfs = [&](auto&& dfs, int u, int l, int r) {
       if (l == r) {
@@ -163,6 +195,7 @@ struct segment_tree {
     };
     dfs(dfs, 1, 1, n);
   }
+
   void modify(int p, auto&& fn) {
     auto dfs = [&](auto&& dfs, int u, int l, int r) {
       if (l == r) {
@@ -177,6 +210,7 @@ struct segment_tree {
     };
     dfs(dfs, 1, 1, n);
   }
+
   void modify(int x, int y, const Tag& v) {
     auto dfs = [&](auto&& dfs, int u, int l, int r) {
       if (x <= l && r <= y) {
@@ -191,6 +225,7 @@ struct segment_tree {
     };
     dfs(dfs, 1, 1, n);
   }
+
   Info query(int x, int y) {
     auto dfs = [&](auto&& dfs, int u, int l, int r) {
       if (x <= l && r <= y) {
@@ -211,7 +246,11 @@ struct segment_tree {
 
 #### 线段树上二分
 
-使用方法：维护 `last`，如果 `check(last + info) = true`，则 `last = last + info` （或 `last = info + last`），`fn` 函数 `return true;` 否则直接 `return false;`。
+使用方法：
+
+以 `find_l` 为例，维护 `last`，如果 `check(last + info) = true`，则 `last = last + info`，`fn` 函数 `return true;` 否则直接 `return false;`。
+
+使用 `find_r` 时需要交换 `info` 与 `last` 的位置。
 
 - `find_l` 返回从左往右第一个 `!check(x, p)` 的位置 `p`，不存在则返回 `y + 1`
 - `find_r` 返回从右往左第一个 `!check(p, y)` 的位置 `p`，不存在则返回 `x - 1`
@@ -222,6 +261,7 @@ struct segment_tree {
 auto greater = [&x](const Info& info) {
   return info.max <= x;
 };
+
 auto kth = [&k](const Info& info) {
   if (info.cnt < k) {
     k -= info.cnt;
@@ -246,6 +286,7 @@ int find_l(int x, int y, auto&& fn) {
   };
   return dfs(dfs, 1, 1, n);
 }
+
 int find_r(int x, int y, auto&& fn) {
   auto dfs = [&](auto&& dfs, int u, int l, int r) {
     if (x <= l && r <= y && fn(info[u])) return l - 1;
@@ -272,46 +313,135 @@ int find_r(int x, int y, auto&& fn) {
 
 #### 线段树分裂
 
+#### 哈希表
+
+```cpp
+template <typename T>
+struct HashTable {
+private:
+  u32 n, cap, msk, cur;
+  std::vector<u64> key;
+  std::vector<T> val;
+  std::vector<u32> used;
+
+  u64 hash(u64 x) {
+    static const u64 seed = std::random_device{}();
+    x += seed;
+    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9;
+    x = (x ^ (x >> 27)) * 0x94d049bb133111eb;
+    return (x ^ (x >> 31)) & msk;
+  }
+
+  void extend() {
+    std::vector<std::pair<u64, T>> dat;
+    dat.reserve(n / 2 - cap);
+    for (int i = 0; i < used.size(); ++i) {
+      if (used[i] == cur) dat.emplace_back(key[i], val[i]);
+    }
+    build(2 * dat.size());
+    for (auto& [a, b] : dat) (*this)[a] = b;
+  }
+
+  void build(int k) {
+    n = 8;
+    while (n < k * 2) n *= 2;
+    cap = n / 2, msk = n - 1, cur = 1;
+    key.resize(n), val.resize(n), used.assign(n, 0);
+  }
+
+public:
+  HashTable(int n = 0) {
+    build(n);
+  }
+
+  void clear() {
+    ++cur;
+    cap = (msk + 1) / 2;
+  }
+
+  int idx(u64 k) {
+    int i = hash(k);
+    while (used[i] == cur && key[i] != k) {
+      i = (i + 1) & msk;
+    }
+    return i;
+  }
+
+  bool contains(u64 k) {
+    return used[idx(k)] == cur;
+  }
+
+  T get(const u64& k, T x) {
+    int i = idx(k);
+    return (used[i] == cur ? val[i] : x);
+  }
+
+  T& operator[](u64 k) {
+    int i = idx(k);
+    if (used[i] == cur) return val[i];
+    if (cap == 0) extend(), i = idx(k);
+    used[i] = cur, key[i] = k, val[i] = T{}, --cap;
+    return val[i];
+  }
+
+  /* fn return false if you want to break */
+  void for_each(auto&& fn) {
+    for (int i = 0; i < n; ++i) {
+      if (used[i] == cur && !fn(key[i], val[i])) break;
+    }
+  }
+};
+```
+
 ### 字符串
 
 #### 哈希
 
 ```cpp
 struct Hash {
-  int base;
-  std::vector<i64> h;
+  using H = std::array<i64, 2>;
+  H b;
 
-  Hash(int base, int n) : base(base), h(n + 1) {
-    h[0] = 1;
+  std::vector<H> h;
+  Hash(int n, H b = {131, 13331}) : h(n + 1), b(b) {
+    h[0] = {1, 1};
     for (int i = 1; i <= n; ++i) {
-      h[i] = h[i - 1] * base % mod;
+      h[i][0] = h[i - 1][0] * b[0] % mod;
+      h[i][1] = h[i - 1][1] * b[1] % mod;
     }
   }
 
   auto get(std::string_view s) {
     int n = s.size();
-    std::vector<i64> f(n + 1);
+    std::vector<H> f(n + 1);
     for (int i = 1; i <= n; ++i) {
-      f[i] = (f[i - 1] * base + s[i - 1]) % mod;
+      f[i][0] = (f[i - 1][0] * b[0] + s[i - 1]) % mod;
+      f[i][1] = (f[i - 1][1] * b[1] + s[i - 1]) % mod;
     }
     return f;
   }
 
-  i64 query(const std::vector<i64>& f, int l, int r) {
+  H s(H hs, int k) {
+    return H{hs[0] * h[k][0] % mod, hs[1] * h[k][1] % mod};
+  }
+
+  H query(const std::vector<H>& f, int l, int r) {
     if (l > r) return 0;
-    i64 x = f[r] - f[l - 1] * h[r - l + 1] % mod;
-    return x < 0 ? x + mod : x;
+    H x = s(f[l - 1], r - l + 1), y = f[r];
+    return H {
+      (y[0] - x[0] + mod) % mod,
+      (y[1] - x[1] + mod) % mod,
+    };
   }
 };
 ```
 
 #### kmp
 
-fail[x] 为长度 x 的前缀的最长真 border 长度
+`fail[x]` 为长度 $x$ 的前缀的最长真 border 长度，`s` 可为 `std::string`，`std::vector<T>`，迭代器
 
 ```cpp
-auto get_fail(const std::string& s) {
-  int n = s.size();
+auto get_fail(int n, auto&& s) {
   std::vector<int> fail(n + 1);
   for (int i = 1, j = 0; i < n; ++i) {
     while (j && s[i] != s[j]) j = fail[j];
@@ -328,14 +458,17 @@ auto get_fail(const std::string& s) {
 ```cpp
 std::vector<int> dep(n + 1);
 std::vector fa(std::__lg(n) + 1, std::vector<int>(n + 1));
-[&](this auto&& dfs, int u) -> void {
+
+[&](auto&& dfs, int u) -> void {
   dep[u] = dep[fa[0][u]] + 1;
   for (const int& v : adj[u]) {
     if (v == fa[0][u]) continue;
     fa[0][v] = u;
-    dfs(v);
+    dfs(dfs, v);
   }
-}(rt);
+};
+dfs(dfs, rt);
+
 for (int i = 1; i <= std::__lg(n); ++i) {
   for (int u = 1; u <= n; ++u) {
     fa[i][u] = fa[i - 1][fa[i - 1][u]];
@@ -363,6 +496,7 @@ auto lca = [&](int u, int v) {
 int idx = 0;
 std::vector<int> fa(n + 1), dep(n + 1), dfn(n + 1);
 std::vector st(std::__lg(n) + 1, std::vector<int>(n + 1));
+
 [&](this auto&& dfs, int u) -> void {
   st[0][dfn[u] = ++idx] = u;
   dep[u] = dep[fa[u]] + 1;
