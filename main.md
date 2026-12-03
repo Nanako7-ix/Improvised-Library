@@ -1,10 +1,10 @@
-# thephix 简易板子
+# Thephix 简易板子
 
 ## 模板
 
-### 其他
+### 杂项
 
-#### 随机数
+#### 随机化
 
 ```cpp
 struct split_mix {
@@ -17,6 +17,46 @@ struct split_mix {
   }
 };
 ```
+
+### 数学
+
+#### 杂项
+
+```cpp
+i64 div_floor(i64 a, i64 b) {
+  i64 k = a / b;
+  if (k * b > a) --k;
+  return k;
+}
+
+i64 div_ceil(i64 a, i64 b) {
+  i64 k = a / b;
+  if (k * b < a) ++k;
+  return k;
+}
+```
+
+#### exgcd
+
+```cpp
+i64 exgcd(i64 a, i64 b, i64& x, i64& y) {
+  if (b == 0) {
+    x = 1, y = 0;
+    return a;
+  }
+  i64 g = exgcd(b, a % b, y, x);
+  y -= a / b * x;
+  return g;
+}
+```
+
+$$
+ax + by = c \Rightarrow
+\begin{cases}
+x = (x_0 + kb) \cdot \dfrac{c}{\gcd(a, b)}\\[1.2em]
+y = (y_0 - ka) \cdot \dfrac{c}{\gcd(a, b)}\\
+\end{cases},\; k \in \Z
+$$
 
 ### 数据结构
 
@@ -384,13 +424,110 @@ public:
     return val[i];
   }
 
-  /* fn return false if you want to break */
-  void for_each(auto&& fn) {
+  void for_each(auto&& fn) { /* 想要 break 的时候 return false */
     for (int i = 0; i < n; ++i) {
       if (used[i] == cur && !fn(key[i], val[i])) break;
     }
   }
 };
+```
+
+### 计算几何
+
+#### point
+
+```cpp
+struct point {
+  i64 x = 0, y = 0;
+
+  point() {}
+  point(i64 x, i64 y) : x(x), y(y) {}
+
+  point operator-(const point& o) const {
+    return {x - o.x, y - o.y};
+  }
+
+  i64 dot(const point& o) const {
+    return x * o.x + y * o.y;
+  }
+
+  i64 cross(const point& o) const {
+    return x * o.y - y * o.x;
+  }
+
+  friend bool operator==(const point& a, const point& b) = default;
+
+  friend auto operator<=>(const point& a, const point& b) = default;
+};
+```
+
+#### 极角排序
+
+```cpp
+bool half(const point& p) { /* 先遍历的半平面 */
+  return p.y < 0 || p.y == 0 && p.x >= 0;
+}
+
+bool angle_less(point a, point b) {
+  if (a.x == 0 && a.y == 0) a.x = 1; /* (0, 0) -> (1, 0) */
+  if (b.x == 0 && b.y == 0) b.x = 1;
+  if (half(a) != half(b)) return half(a);
+  return a.cross(b) > 0;
+}
+```
+
+#### Andrew
+
+```cpp
+i64 cross_oab(const point& o, const point& a, const point& b) {
+  return (a - o).cross(b - o);
+}
+
+std::vector<int> andrew(int n, auto p) {
+  if (n == 1) return {0};
+  if (n == 2) return {0, 1};
+
+  std::vector<int> id(n);
+  std::iota(id.begin(), id.end(), 0);
+  std::sort(id.begin(), id.end(), [&](int i, int j) {
+    return p[i] < p[j];
+  });
+
+  int x = 0;
+  std::vector<int> lo(n);
+  for (int i = 0; i < n; ++i) {
+    if (x && p[lo[x - 1]].x == p[id[i]].x) continue;
+    while (x > 1 && cross_oab(p[lo[x - 2]], p[lo[x - 1]], p[id[i]]) <= 0) --x;
+    lo[x++] = id[i];
+
+    /* if (保留凸包上的点) */ { /* (竖直边只检查右侧) */
+      while (x > 1 && cross_oab(p[lo[x - 2]], p[lo[x - 1]], p[id[i]]) < 0) --x;
+      lo[x++] = id[i];
+    }
+  }
+  lo.resize(x);
+
+  int y = 0;
+  std::vector<int> hi(n);
+  for (int i = n - 1; i >= 0; --i) { /* 需要改，多看两眼 */
+    if (y && p[hi[y - 1]].x == p[id[i]].x) continue;
+    while (y > 1 && cross_oab(p[hi[y - 2]], p[hi[y - 1]], p[id[i]]) <= 0) --y;
+    hi[y++] = id[i];
+
+    /* if (保留凸包上的点) */ { /* (竖直边只检查左侧) */
+      while (y > 1 && cross_oab(p[hi[y - 2]], p[hi[y - 1]], p[id[i]]) < 0) --y;
+      hi[y++] = id[i];
+    }
+  }
+  hi.resize(y); /* lo 变成 hi 不要少改 */
+
+  if (x == n && y == n) return id; /* 如果保留凸包上的点，则需要特判共线 */
+
+  if (hi[0] == lo.back()) lo.pop_back();
+  if (lo[0] == hi.back()) hi.pop_back();
+  hi.insert(hi.end(), lo.begin(), lo.end()); /* 合并凸包 */
+  return hi;
+}
 ```
 
 ### 字符串
@@ -493,19 +630,21 @@ auto lca = [&](int u, int v) {
 #### O(1) LCA
 
 ```cpp
-int idx = 0;
 std::vector<int> fa(n + 1), dep(n + 1), dfn(n + 1);
 std::vector st(std::__lg(n) + 1, std::vector<int>(n + 1));
 
-[&](this auto&& dfs, int u) -> void {
-  st[0][dfn[u] = ++idx] = u;
-  dep[u] = dep[fa[u]] + 1;
-  for (auto v : adj[u]) {
-    if (v == fa[u]) continue;
-    fa[v] = u;
-    dfs(v);
-  }
-}(rt);
+{
+  int idx = 0;
+  [&](this auto&& dfs, int u) -> void {
+    st[0][dfn[u] = ++idx] = u;
+    dep[u] = dep[fa[u]] + 1;
+    for (auto v : adj[u]) {
+      if (v == fa[u]) continue;
+      fa[v] = u;
+      dfs(v);
+    }
+  }(rt);
+}
 
 auto merge = [&](int u, int v) {
   return dep[u] < dep[v] ? u : v;
@@ -530,7 +669,7 @@ auto lca = [&](int u, int v) {
 
 ```cpp
 struct HLD {
-  int n = 0, idx = 0;
+  int n = 0;
   std::vector<std::vector<int>> adj;
   std::vector<int> dfn, idfn, siz, fa, top, dep;
   HLD(int n) : n(n), adj(n + 1), dfn(n + 1), idfn(n + 1), siz(n + 1), fa(n + 1), top(n + 1), dep(n + 1) {}
@@ -555,6 +694,8 @@ struct HLD {
         }
       }
     }(rt);
+
+    int idx = 0;
     [&](this auto&& dfs, int u) {
       dfn[u] = ++idx;
       idfn[idx] = u;
@@ -627,6 +768,7 @@ for (int u = 1; u <= n; ++u) {
 int rooted_lca(int rt, int u, int v) {
   return lca(rt, u) ^ lca(rt, v) ^ lca(u, v);
 }
+
 int rooted_fa(int rt, int u) {
   if (rt == u) return u;
   if (dfn[rt] < dfn[u] || dfn[rt] >= dfn[u] + siz[u]) {
@@ -636,6 +778,7 @@ int rooted_fa(int rt, int u) {
     return dfn[x] <= dfn[rt];
   }));
 }
+
 int rooted_size(int rt, int u) {
   if (u == rt) return n;
   if (dfn[rt] < dfn[u] || dfn[rt] >= dfn[u] + siz[u]) {
@@ -693,7 +836,7 @@ auto query = [&](int u, int k) {
 
 #### 长链剖分优化 dp
 
-考虑重儿子优先遍历，则区间 $[dfn[u], dfn[u] + ht[u] - 1]$ 自然表达了答案链。如果需要特殊的转移（例如 2025_ICPC_NanJing_Regional）则可以使用 `std::deque` 和 `std::move` 实现。
+考虑重儿子优先遍历，则区间 $[\text{dfn[u]}, \text{dfn[u]} + \text{ht[u]} - 1]$ 自然表达了答案链。如果需要特殊的转移则可以使用 `std::deque` 和 `std::move` 实现。
 
 ## 能让我有记忆的例题
 
