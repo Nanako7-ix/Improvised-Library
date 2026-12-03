@@ -530,6 +530,167 @@ std::vector<int> andrew(int n, auto p) {
 }
 ```
 
+### 多项式
+
+```cpp
+constexpr i64 mod = 998244353;
+
+i64 power(i64 a, i64 b) {
+  i64 ret = 1;
+  for (; b; b >>= 1, a = a * a % mod) {
+    if (b & 1) ret = ret * a % mod;
+  }
+  return ret;
+}
+
+const std::vector<i64>& roots(int n) {
+  static int rk = 1;
+  static std::vector<i64> rt{0, 1};
+  if ((1 << rk) < n) {
+    rt.resize(n);
+    for (; (1 << rk) < n; ++rk) {
+      auto e = power(3, (mod - 1) >> (rk + 1));
+      for (int i = 1 << (rk - 1); i < (1 << rk); ++i) {
+        rt[i << 1] = rt[i];
+        rt[i << 1 | 1] = rt[i] * e % mod;
+      }
+    }
+  }
+  return rt;
+}
+
+void dit(std::vector<i64>& a) {
+  int n = a.size();
+  assert(std::has_single_bit<u32>(n) && (mod - 1) % n == 0);
+  auto& rt = roots(n);
+  for (int i = 1; i < n; i <<= 1) {
+    for (int j = 0; j < n; j += 2 * i) {
+      for (int k = 0; k < i; ++k) {
+        i64 x = a[j + k], y = a[i + j + k] * rt[i + k] % mod;
+        a[j + k] = x + y;
+        if (a[j + k] >= mod) a[j + k] -= mod;
+        a[i + j + k] = x - y;
+        if (a[i + j + k] < 0) a[i + j + k] += mod;
+      }
+    }
+  }
+  std::reverse(a.begin() + 1, a.end());
+  i64 inv = mod - (mod - 1) / n;
+  for (auto& x : a) x = x * inv % mod;
+}
+
+void dif(std::vector<i64>& a) {
+  int n = a.size();
+  assert(std::has_single_bit<u32>(n) && (mod - 1) % n == 0);
+  auto& rt = roots(n);
+  for (int i = n / 2; i; i >>= 1) {
+    for (int j = 0; j < n; j += 2 * i) {
+      for (int k = 0; k < i; ++k) {
+        i64 x = a[j + k], y = a[j + i + k];
+        a[j + k] = x + y;
+        if (a[j + k] >= mod) a[j + k] -= mod;
+        a[j + i + k] = (x - y + mod) * rt[i + k] % mod;
+      }
+    }
+  }
+}
+
+std::vector<i64> ntt(std::vector<i64> a, std::vector<i64> b) {
+  if (a.empty() || b.empty()) return {};
+  int m = a.size() + b.size() - 1;
+  if (std::min(a.size(), b.size()) <= 128) {
+    std::vector<i64> c(m);
+    for (int i = 0; i < a.size(); ++i) {
+      for (int j = 0; j < b.size(); ++j) {
+        c[i + j] = (c[i + j] + a[i] * b[j]) % mod;
+      }
+    }
+    return c;
+  }
+  int n = std::bit_ceil<u32>(m);
+  a.resize(n, 0), b.resize(n, 0);
+  dif(a), dif(b);
+  for (int i = 0; i < n; ++i) {
+    a[i] = a[i] * b[i] % mod;
+  }
+  dit(a);
+  a.resize(m);
+  return a;
+}
+
+std::vector<i64> trunc(std::vector<i64> a, int n) {
+  a.resize(n, 0);
+  return a;
+}
+
+std::vector<i64> inv(std::vector<i64> a, int n) {
+  if (n == 0) return {};
+  std::vector<i64> f{power(a[0], mod - 2)};
+  for (int k = 1; k < n; k <<= 1) {
+    auto g = trunc(a, 2 * k);
+    auto h = trunc(f, 2 * k);
+    dif(g), dif(h);
+    for (int i = 0; i < 2 * k; ++i) {
+      g[i] = g[i] * h[i] % mod;
+    }
+    dit(g);
+    std::fill(g.begin(), g.begin() + k, 0);
+    dif(g);
+    for (int i = 0; i < 2 * k; ++i) {
+      g[i] = g[i] * h[i] % mod;
+    }
+    dit(g);
+    f.resize(2 * k);
+    for (int i = k; i < 2 * k; ++i) {
+      f[i] = g[i] ? mod - g[i] : 0;
+    }
+  }
+  f.resize(n);
+  return f;
+}
+
+std::vector<i64> ji(std::vector<i64> a) {
+  static std::vector<i64> f{0, 1};
+  for (int i = f.size(); i <= a.size(); ++i) {
+    f.push_back((mod - mod / i) * f[mod % i] % mod);
+  }
+  a.insert(a.begin(), 0);
+  for (int i = 1; i < a.size(); ++i) a[i] = a[i] * f[i] % mod;
+  return a;
+}
+
+std::vector<i64> dao(std::vector<i64> a) {
+  if (a.empty()) return a;
+  a.erase(a.begin());
+  for (int i = 0; i < a.size(); ++i) {
+    a[i] = a[i] * (i + 1) % mod;
+  }
+  return a;
+}
+
+std::vector<i64> log(std::vector<i64> a, int n) {
+  if (n == 0) return {};
+  a.resize(n);
+  auto f = inv(a, n - 1);
+  return trunc(ji(ntt(dao(std::move(a)), std::move(f))), n);
+}
+
+std::vector<i64> exp(std::vector<i64> a, int n) {
+  std::vector<i64> f{1};
+  for (int k = 1; k < n;) {
+    k <<= 1;
+    auto x = trunc(a, k), y = log(f, k);
+    for (int i = 0; i < k; ++i) {
+      x[i] = (x[i] - y[i] + mod) % mod;
+    }
+    x[0] = (x[0] + 1) % mod;
+    f = trunc(ntt(std::move(f), std::move(x)), k);
+  }
+  f.resize(n);
+  return f;
+}
+```
+
 ### 字符串
 
 #### 哈希
