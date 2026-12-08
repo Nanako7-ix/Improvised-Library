@@ -24,14 +24,18 @@ struct split_mix {
 
 ```cpp
 i64 div_floor(i64 a, i64 b) {
-  i64 k = a / b;
-  if (k * b > a) --k;
-  return k;
+  if (b < 0) a *= -1, b *= -1;
+  return a < 0 ? (a + 1) / b - 1 : a / b;
 }
 
 i64 div_ceil(i64 a, i64 b) {
+  if (b < 0) a *= -1, b *= -1;
+  return a > 0 ? (a - 1) / b + 1 : a / b;
+}
+
+i64 div_euclid(i64 a, i64 b) {
   i64 k = a / b;
-  if (k * b < a) ++k;
+  if (k * b > a) k += b < 0 ? 1 : -1;
   return k;
 }
 ```
