@@ -1003,6 +1003,68 @@ auto query = [&](int u, int k) {
 
 考虑重儿子优先遍历，则区间 $[\text{dfn[u]}, \text{dfn[u]} + \text{ht[u]} - 1]$ 自然表达了答案链。如果需要特殊的转移则可以使用 `std::deque` 和 `std::move` 实现。
 
+### 图论
+
+#### VBCC
+
+`cut` 表示删除该点后可以切分的连通块数量，判断割点使用 `cut[u] != 1`。一定要记得调用 `work()`，点双记得判 `vbcc.size() <= 2`。
+
+```cpp
+struct VBCC {
+  int n;
+  std::vector<int> dfn, low, cut;
+  std::vector<std::vector<int>> adj, vbcc;
+
+  VBCC(int n) : n(n), dfn(n + 1), low(n + 1), cut(n + 1), adj(n + 1) {}
+
+  void add(int u, int v) {
+    adj[u].push_back(v);
+    adj[v].push_back(u);
+  }
+
+  void work() {
+    int idx = 0;
+    std::vector<int> stk;
+    stk.reserve(n);
+
+    auto dfs = [&](auto&& dfs, int u, int fa) -> void {
+      dfn[u] = low[u] = ++idx;
+      stk.push_back(u);
+
+      int cnt = 0;
+      for (const auto& v : adj[u]) {
+        if (dfn[v] == 0) {
+          dfs(dfs, v, u);
+          low[u] = std::min(low[u], low[v]);
+
+          if (low[v] >= dfn[u]) {
+            ++cnt;
+            vbcc.push_back({u});
+            auto& cc = vbcc.back();
+            do {
+              cc.push_back(stk.back());
+              stk.pop_back();
+            } while (cc.back() != v);
+          }
+        } else if (v != fa) {
+          low[u] = std::min(low[u], dfn[v]);
+        }
+      }
+
+      cut[u] = cnt + (fa != 0);
+    };
+
+    for (int i = 1; i <= n; ++i) {
+      if (dfn[i] == 0) {
+        dfs(dfs, i, 0);
+        if (adj[i].empty()) vbcc.push_back({i});
+        stk.pop_back();
+      }
+    }
+  }
+};
+```
+
 ## 能让我有记忆的例题
 
 ### P2375 动物园
