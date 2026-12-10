@@ -57,9 +57,9 @@ i64 exgcd(i64 a, i64 b, i64& x, i64& y) {
 $$
 ax + by = c \Rightarrow
 \begin{cases}
-x = (x_0 + kb) \cdot \dfrac{c}{\gcd(a, b)}\\[1.2em]
-y = (y_0 - ka) \cdot \dfrac{c}{\gcd(a, b)}\\
-\end{cases},\; k \in \Z
+x = (x_0 + kb) \cdot \frac{c}{\gcd(a, b)}\\
+y = (y_0 - ka) \cdot \frac{c}{\gcd(a, b)}\\
+\end{cases}, k \in \mathbb{Z}
 $$
 
 ### 数据结构
