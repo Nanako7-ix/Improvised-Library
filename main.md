@@ -750,6 +750,140 @@ auto get_fail(int n, auto&& s) {
     fail[i + 1] = j += (s[i] == s[j]);
   }
   return fail;
+}
+```
+
+#### z-function
+
+```cpp
+auto zfunction(int n, auto&& s) {
+  std::vector<int> z(n);
+  z[0] = n;
+  for (int i = 1, j = 1; i < n; ++i) {
+    z[i] = std::max(0, std::min(j + z[j] - i, z[i - j]));
+    while (i + z[i] < n && s[i + z[i]] == s[z[i]]) z[i]++;
+    if (i + z[i] > j + z[j]) j = i;
+  }
+  return z;
+}
+```
+
+#### suffix automaton
+
+```cpp
+struct SAM {
+  static constexpr int N = 26;
+  i64 cnt = 0;
+  std::vector<int> fa, len;
+  std::vector<std::array<int, N>> next;
+
+  SAM(int n = 0) {
+    fa.reserve(n), fa.assign(2, 0);
+    len.reserve(n), len.assign(2, 0);
+    next.reserve(n), next.assign(2, {});
+    next[0].fill(1);
+    len[0] = -1;
+  }
+
+  int create() {
+    fa.emplace_back();
+    len.emplace_back();
+    next.emplace_back();
+    return len.size() - 1;
+  }
+
+  int extend(int p, int c) {
+    int u = create();
+    len[u] = len[p] + 1;
+
+    while (next[p][c] == 0) {
+      next[p][c] = u;
+      p = fa[p];
+    }
+
+    int q = next[p][c];
+    if (len[q] == len[p] + 1) {
+      fa[u] = q;
+    } else {
+      int r = create();
+      len[r] = len[p] + 1;
+      fa[r] = fa[q];
+      next[r] = next[q];
+      fa[q] = r;
+      while (next[p][c] == q) {
+        next[p][c] = r;
+        p = fa[p];
+      }
+      fa[u] = r;
+    }
+
+    cnt += len[u] - len[fa[u]];
+    return u;
+  }
+
+  int size() const {
+    return len.size() - 1;
+  }
+
+  auto get_tree() const {
+    int n = len.size();
+    std::vector<std::vector<int>> adj(n + 1);
+    for (int i = 2; i <= n; ++i) {
+      adj[fa[i]].push_back(i);
+    }
+    return std::pair{n, std::move(adj)};
+  }
+};
+```
+
+#### palindrome automaton
+
+```cpp
+struct PAM {
+  static constexpr int N = 26;
+
+  std::vector<int> s, len, fail;
+  std::vector<std::array<int, N>> next;
+
+  PAM(int n = 0) {
+    s.reserve(n);
+    len.reserve(n + 2), len.assign(2, 0);
+    fail.reserve(n + 2), fail.assign(2, 0);
+    next.reserve(n + 2), next.assign(2, {});
+    len[0] = -1;
+  }
+
+  int create() {
+    len.emplace_back();
+    fail.emplace_back();
+    next.emplace_back();
+    return len.size() - 1;
+  }
+
+  int append(int p, int c) {
+    int n = s.size();
+    s.push_back(c);
+
+    auto get = [&](int p) {
+      while (n - len[p] - 1 < 0 || c != s[n - len[p] - 1]) {
+        p = fail[p];
+      }
+      return p;
+    };
+
+    p = get(p);
+    if (next[p][c] == 0) {
+      int cur = create();
+      len[cur] = len[p] + 2;
+      next[p][c] = cur;
+      fail[cur] = len[cur] == 1 ? 1 : next[get(fail[p])][c];
+    }
+    return next[p][c];
+  }
+
+  int size() const {
+    return len.size() - 1;
+  }
 };
 ```
 
