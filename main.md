@@ -664,7 +664,7 @@ auto div(std::vector<i64> a, std::vector<i64> b) {
   std::reverse(q.begin(), q.end());
 
   auto r = trunc(ntt(trunc(q, m - 1), trunc(std::move(b), m - 1)), m - 1);
-  for (int i = 0; i < n; ++i) {
+  for (int i = 0; i < m - 1; ++i) {
     r[i] = a[i] < r[i] ? a[i] + mod - r[i] : a[i] - r[i];
   }
   return std::pair{std::move(q), std::move(r)};
