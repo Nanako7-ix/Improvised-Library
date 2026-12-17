@@ -693,6 +693,8 @@ std::vector<i64> exp(std::vector<i64> a, int n) {
   f.resize(n);
   return f;
 }
+
+std::vector<i64> eval(std::vector<i64> a, std::vector<i64> x);z
 ```
 
 ### 字符串
@@ -703,17 +705,16 @@ std::vector<i64> exp(std::vector<i64> a, int n) {
 struct Hash {
   using H = std::array<i64, 2>;
   H b;
-
-  std::vector<H> h;
-  Hash(int n, H b = {131, 13331}) : h(n + 1), b(b) {
-    h[0] = {1, 1};
+  std::vector<H> pw;
+  Hash(int n, H b = {131, 13331}) : pw(n + 1), b(b) {
+    pw[0] = {1, 1};
     for (int i = 1; i <= n; ++i) {
-      h[i][0] = h[i - 1][0] * b[0] % mod;
-      h[i][1] = h[i - 1][1] * b[1] % mod;
+      pw[i][0] = pw[i - 1][0] * b[0] % mod;
+      pw[i][1] = pw[i - 1][1] * b[1] % mod;
     }
   }
 
-  auto get(std::string_view s) {
+  auto get(auto&& s) {
     int n = s.size();
     std::vector<H> f(n + 1);
     for (int i = 1; i <= n; ++i) {
@@ -723,13 +724,13 @@ struct Hash {
     return f;
   }
 
-  H s(H hs, int k) {
-    return H{hs[0] * h[k][0] % mod, hs[1] * h[k][1] % mod};
+  H shift(H h, int k) {
+    return H{h[0] * pw[k][0] % mod, h[1] * pw[k][1] % mod};
   }
 
   H query(const std::vector<H>& f, int l, int r) {
     if (l > r) return 0;
-    H x = s(f[l - 1], r - l + 1), y = f[r];
+    H x = shift(f[l - 1], r - l + 1), y = f[r];
     return H {
       (y[0] - x[0] + mod) % mod,
       (y[1] - x[1] + mod) % mod,
@@ -885,6 +886,57 @@ struct PAM {
     return len.size() - 1;
   }
 };
+```
+
+#### suffix array
+
+```cpp
+auto suffix_array(int n, auto&& s) {
+  std::vector<int> sa(n + 1), rk(2 * n + 1);
+  std::vector<int> nsa(n + 1), nrk(2 * n + 1);
+  std::vector<int> cnt(n + 1);
+
+  std::iota(sa.begin(), sa.end(), 0);
+  std::sort(sa.begin() + 1, sa.end(), [&](int i, int j) {
+    return s[i - 1] < s[j - 1];
+  });
+
+  int m = 0;
+  for (int i = 1; i <= n; ++i) {
+    if (i == 1 || s[sa[i - 1] - 1] != s[sa[i] - 1]) cnt[++m] = i;
+    rk[sa[i]] = m;
+  }
+
+  for (int k = 1; m < n; k <<= 1) {
+    for (int i = n - k + 1; i <= n; ++i) {
+      nsa[cnt[rk[i]]++] = i;
+    }
+    for (int i = 1; i <= n; ++i) {
+      int x = sa[i] - k;
+      if (x > 0) nsa[cnt[rk[x]]++] = x;
+    }
+
+    sa.swap(nsa), rk.swap(nrk);
+    m = cnt[1] = rk[sa[1]] = 1;
+
+    for (int i = 2; i <= n; ++i) {
+      int x = sa[i - 1], y = sa[i];
+      if (nrk[x] != nrk[y] || nrk[x + k] != nrk[y + k]) cnt[++m] = i;
+      rk[y] = m;
+    }
+  }
+  rk.resize(n + 1);
+
+  std::vector<int> ht(n + 1);
+  for (int i = 1, j = 0; i <= n; ++i) {
+    if (rk[i] == 1) continue;
+    if (j) --j;
+    while (i + j <= n && sa[rk[i] - 1] + j <= n && s[i + j - 1] == s[sa[rk[i] - 1] + j - 1]) ++j;
+    ht[rk[i]] = j;
+  }
+
+  return std::tuple{std::move(sa), std::move(rk), std::move(ht)};
+}
 ```
 
 ### 树
