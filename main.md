@@ -653,6 +653,23 @@ std::vector<i64> inv(std::vector<i64> a, int n) {
   return f;
 }
 
+auto div(std::vector<i64> a, std::vector<i64> b) {
+  int n = a.size(), m = b.size(), k = n - m + 1;
+  if (k <= 0) return std::pair{std::vector<i64>{}, a};
+
+  std::vector ra(a.rbegin(), a.rend());
+  std::vector rb(b.rbegin(), b.rend());
+
+  auto q = trunc(ntt(trunc(std::move(ra), k), inv(trunc(std::move(rb), k), k)), k);
+  std::reverse(q.begin(), q.end());
+
+  auto r = trunc(ntt(trunc(q, m - 1), trunc(std::move(b), m - 1)), m - 1);
+  for (int i = 0; i < n; ++i) {
+    r[i] = a[i] < r[i] ? a[i] + mod - r[i] : a[i] - r[i];
+  }
+  return std::pair{std::move(q), std::move(r)};
+}
+
 std::vector<i64> ji(std::vector<i64> a) {
   static std::vector<i64> f{0, 1};
   for (int i = f.size(); i <= a.size(); ++i) {
