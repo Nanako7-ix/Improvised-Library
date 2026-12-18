@@ -62,6 +62,77 @@ y = (y_0 - ka) \cdot \frac{c}{\gcd(a, b)}\\
 \end{cases}, k \in \mathbb{Z}
 $$
 
+#### Min_25 筛
+
+```cpp
+template <typename T>
+struct Min25 {
+  i64 n, sq;
+  std::vector<T> g1, g2;
+
+  Min25(i64 n, auto&& f, auto&& sum) : n(n), sq(std::sqrt(n)) {
+    while (sq * sq > n) --sq;
+    while ((sq + 1) * (sq + 1) <= n) ++sq;
+
+    int sz1 = sq, sz2 = n / (sq + 1);
+    g1.resize(sz1 + 1), g2.resize(sz2 + 1);
+    for (int i = 1; i <= sz1; ++i) {
+      g1[i] = sum(i) - f(1);
+    }
+    for (int i = 1; i <= sz2; ++i) {
+      g2[i] = sum(n / i) - f(1);
+    }
+
+    for (auto p : P) {
+      if (p > sq) break;
+      auto upd = [&](T& a, T x) {
+        a -= f(p) * (x - g1[p - 1]);
+      };
+
+      int k = 1, end = std::min<i64>(sz2, n / p / p);
+      for (; k <= sz2 / p; ++k) {
+        upd(g2[k], g2[k * p]);
+      }
+      for (; k <= end; ++k) {
+        upd(g2[k], g1[n / (k * p)]);
+      }
+      for (int x = sz1; x / p >= p; --x) {
+        upd(g1[x], g1[x / p]);
+      }
+    }
+  }
+
+  T operator()(i64 x) const { /* x = n/k */
+    return x <= sq ? g1[x] : g2[n / x];
+  }
+};
+```
+
+此处提供：
+
+$$
+F(x) =
+\begin{cases}
+f(x) & x \in P\\
+0    & x \notin P
+\end{cases}
+$$
+
+的前缀和快速查询。多数情况下，需要配合 `dfs` 搜索，下面提供一个 `dfs` 的例子，使用积性函数 $\prod (p_k \oplus e_k)$：
+
+```cpp
+[&](this auto&& dfs, i64 n, int j) -> Z {
+  Z ret = F(n) - (j ? F(P[j - 1]) : 0);
+  for (int k = j; k < P.size() && P[k] <= n / P[k]; ++k) {
+    for (i64 x = P[k], e = 1; x <= n / P[k]; ++e, x *= P[k]) {
+      ret += (P[k] ^ e) * dfs(n / x, k + 1);
+      ret += (P[k] ^ (e + 1));
+    }
+  }
+  return ret;
+}(n, 0);
+```
+
 ### 数据结构
 
 #### 并查集
