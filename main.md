@@ -859,6 +859,33 @@ auto zfunction(int n, auto&& s) {
 }
 ```
 
+#### manacher
+
+```cpp
+auto manacher = [&](int n, auto&& s) {
+  int m = 2 * n + 1;
+  std::vector<int> t(m, -1);
+  for (int i = 0; i < n; ++i) {
+    t[2 * i + 1] = s[i];
+  }
+
+  std::vector<int> d(m, 1);
+  for (int i = 1, j = 0; i < m; ++i) {
+    d[i] = i < j + d[j] ? std::min(d[2 * j - i], j + d[j] - i) : 1;
+    while (i + d[i] < m && i - d[i] >= 0 && t[i - d[i]] == t[i + d[i]]) {
+      ++d[i];
+      if ((i + d[i]) & 1) {
+        int l = (i - d[i] + 1) / 2;
+        int r = (i + d[i] - 1) / 2 - 1;
+        // s[l, r] 可能是新的回文串
+      }
+    }
+    if (i + d[i] > j + d[j]) j = i;
+  }
+  return d;
+};
+```
+
 #### suffix automaton
 
 ```cpp
