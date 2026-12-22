@@ -1308,9 +1308,90 @@ auto query = [&](int u, int k) {
 
 ### 图论
 
+#### dijkstra
+
+这也需要板子？
+
+```cpp
+std::vector<i64> d(n + 1, inf);
+std::priority_queue<std::array<i64, 2>, std::vector<std::array<i64, 2>>, std::greater<>> que;
+que.push({d[s] = 0, s});
+while (!que.empty()) {
+  auto [x, u] = que.top();
+  que.pop();
+  if (d[u] != x) continue;
+  for (auto [v, w] : adj[u]) {
+    if (d[v] > x + w) {
+      d[v] = x + w;
+      que.push({d[v], v});
+    }
+  }
+}
+```
+
+#### spfa
+
+我还真不会写 `spfa` 这集神了
+
+```cpp
+
+```
+
+#### SCC
+
+```cpp
+struct SCC {
+  int n, cnt = 0;
+  std::vector<int> dfn, low, bel;
+  std::vector<std::vector<int>> adj;
+
+  SCC(int n) : n(n), dfn(n + 1), low(n + 1), bel(n + 1), adj(n + 1) {}
+
+  void add(int u, int v) {
+    adj[u].push_back(v);
+  }
+
+  void work() {
+    int idx = 0;
+    std::vector<int> stk;
+    stk.reserve(n);
+
+    auto dfs = [&](auto&& dfs, int u) -> void {
+      dfn[u] = low[u] = ++idx;
+      stk.push_back(u);
+
+      for (auto v : adj[u]) {
+        if (dfn[v] == 0) {
+          dfs(dfs, v);
+          low[u] = std::min(low[u], low[v]);
+        } else if (bel[v] == 0) {
+          low[u] = std::min(low[u], dfn[v]);
+        }
+      }
+
+      if (dfn[u] == low[u]) {
+        int x = cnt++;
+        do {
+          bel[x = stk.back()] = cnt;
+          stk.pop_back();
+        } while (x != u);
+      }
+    };
+
+    for (int i = 1; i <= n; i++) {
+      if (dfn[i] == 0) dfs(dfs, i);
+    }
+  }
+
+  int operator[](int x) const {
+    return bel[x];
+  }
+};
+```
+
 #### VBCC
 
-`cut` 表示删除该点后可以切分的连通块数量，判断割点使用 `cut[u] != 1`。一定要记得调用 `work()`，点双记得判 `vbcc.size() <= 2`。
+`cut` 表示删除该点后可以切分的连通块数量，判断割点使用 `cut[u] > 1`（不用要 `!=`，否则会将孤立点判成割点）。**一定要记得调用 `work()`**，点双记得判 `vbcc.size() <= 2`。
 
 ```cpp
 struct VBCC {
