@@ -137,6 +137,32 @@ $$
 
 ### 数据结构
 
+#### 循环队列
+
+```cpp
+int front = 0, back = 1;
+std::vector<int> que(n + 1);
+auto next = [&](int& u) {
+  return u < n ? u++ : (u = 0, n);
+};
+
+que[next(back)] = val; // push
+val = que[next(front)]; // pop
+```
+
+#### 对顶堆
+
+```cpp
+std::priority_queue<i64> lo;
+std::priority_queue<i64, std::vector<i64>, std::greater<>> hi;
+
+if (lo.empty() || lo.top() < val) {
+  hi.push(val);
+} else {
+  lo.push(val);
+}
+```
+
 #### 并查集
 
 ```cpp
@@ -1310,12 +1336,11 @@ auto query = [&](int u, int k) {
 
 #### dijkstra
 
-这也需要板子？
-
 ```cpp
 std::vector<i64> d(n + 1, inf);
 std::priority_queue<std::array<i64, 2>, std::vector<std::array<i64, 2>>, std::greater<>> que;
-que.push({d[s] = 0, s});
+
+d[s] = 0, que.push({0, s});
 while (!que.empty()) {
   auto [x, u] = que.top();
   que.pop();
@@ -1331,10 +1356,30 @@ while (!que.empty()) {
 
 #### spfa
 
-我还真不会写 `spfa` 这集神了
-
 ```cpp
+std::vector<int> cnt(n + 1), vis(n + 1);
+std::vector<i64> dis(n + 1, inf);
 
+int front = 0, back = 1;
+std::vector<int> que(n + 1);
+auto next = [&](int& u) {
+  return u < n ? u++ : (u = 0, n);
+};
+
+que[0] = s, vis[s] = 1, dis[s] = 0;
+while (front != back) {
+  int u = que[next(front)];
+  vis[u] = 0;
+  for (auto [v, w] : adj[u]) {
+    if ((cnt[u] >= n || dis[v] > dis[u] + w) && cnt[v] < n) {
+      dis[v] = dis[u] + w;
+      cnt[v] = cnt[u] + 1;
+      if (vis[v] == 0) {
+        que[next(back)] = v, vis[v] = 1;
+      }
+    }
+  }
+}
 ```
 
 #### SCC
