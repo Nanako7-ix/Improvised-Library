@@ -62,6 +62,126 @@ y = (y_0 - ka) \cdot \frac{c}{\gcd(a, b)}\\
 \end{cases}, k \in \mathbb{Z}
 $$
 
+#### miller rabin
+
+```cpp
+bool miller_rabin(i64 x) {
+  if (x == 2 || x == 3 || x == 5 || x == 7) return true;
+  if (x < 2 || x % 2 == 0 || x % 3 == 0 || x % 5 == 0 || x % 7 == 0) return false;
+  if (x < 121) return x > 1;
+
+  i64 d = (x - 1) >> __builtin_ctzll(x - 1);
+  auto check = [x, d](int a) {
+    i64 y = 1, t = d;
+    for (i64 i = a, j = d; j; j >>= 1) {
+      if (j & 1) y = u128(y) * i % x;
+      i = u128(i) * i % x;
+    }
+    while (y != 1 && y != x - 1 && t != x - 1) {
+      y = u128(y) * y % x;
+      t <<= 1;
+    }
+    return y == x - 1 || t % 2 == 1;
+  };
+
+  if (x < std::numeric_limits<u32>::max()) {
+    for (int a : {2, 7, 61}) {
+      if (!check(a)) return false;
+    }
+  } else {
+    for (int a : {2, 325, 9375, 28178, 450775, 9780504, 1795265022}) {
+      if (!check(a)) return false;
+    }
+  }
+  return true;
+}
+```
+
+#### factorization
+
+```cpp
+i64 pollard_rho(i64 n) {
+  static std::mt19937 rng{std::random_device{}()};
+
+  i64 c = rng() % (n - 1) + 1;
+  auto f = [&](i64 x) {
+    return (i128(x) * x % n + c) % n;
+  };
+
+  i64 x, y = 2, z = 1, g = 1, m = 1 << (std::__lg(n) / 5);
+  for (i64 r = 1; g == 1; r <<= 1) {
+    x = y;
+    for (i64 i = 0; i < r; ++i)
+      y = f(y);
+    for (i64 k = 0; k < r && g == 1; k += m) {
+      z = y;
+      i64 q = 1;
+      for (i64 i = 0; i < std::min(m, r - k); ++i) {
+        y = f(y);
+        q = i128(q) * std::abs(x - y) % n;
+      }
+      g = std::gcd(q, n);
+    }
+  }
+  if (g == n) {
+    do {
+      z = f(z);
+      g = std::gcd(std::abs(x - z), n);
+    } while (g == 1);
+  }
+  return g;
+}
+
+i64 get_pf(i64 n) {
+  if (is_prime(n)) return n;
+  for (int i = 0; i < 100; ++i) {
+    i64 p = pollard_rho(n);
+    if (is_prime(p)) return p;
+    n = p;
+  }
+  std::unreachable();
+}
+
+auto factor(i64 n) {
+  std::vector<std::pair<i64, int>> res;
+  for (int p = 2; p * p <= n && p < 100; ++p) {
+    if (n % p)
+      continue;
+    int e = 0;
+    do n /= p, e++;
+    while (n % p == 0);
+    res.emplace_back(p, e);
+  }
+  while (n > 1) {
+    i64 p = get_pf(n);
+    int e = 0;
+    do n /= p, e++;
+    while (n % p == 0);
+    res.emplace_back(p, e);
+  }
+  return res;
+}
+```
+
+#### divisors
+
+```cpp
+auto get_divisors(const std::vector<std::pair<Int, int>>& pf) -> std::vector<Int> {
+  std::vector<Int> res = {1};
+  for (const auto& [p, e] : pf) {
+    std::size_t siz = res.size();
+    for (std::size_t i = 0; i < siz; ++i) {
+      Int x = 1;
+      for (int j = 0; j < e; ++j) {
+        x *= p;
+        res.push_back(res[i] * x);
+      }
+    }
+  }
+  return res;
+}
+```
+
 #### Min_25 筛
 
 ```cpp
@@ -179,6 +299,7 @@ auto merge = [&](int u, int v) {
   u = find(find, u), v = find(find, v);
   if (u == v) return false;
   p[v] = u;
+  return true;
 };
 ```
 
@@ -1379,6 +1500,29 @@ while (front != back) {
       }
     }
   }
+}
+```
+
+#### kruskal 重构树
+
+```cpp
+int N = 2 * n - 1;
+std::vector<int> p(N + 1);
+std::iota(p.begin(), p.end(), 0);
+auto find = [&](auto&& find, int u) {
+  if (p[u] == u) return u;
+  return p[u] = find(find, p[u]);
+};
+
+int idx = n;
+std::vector<int> f(N + 1, -inf);
+for (auto [u, v, w] : edges) {
+  u = find(find, u);
+  v = find(find, v);
+  if (u == v) continue;
+  p[u] = p[v] = ++idx;
+  add(idx, u), add(idx, v);
+  f[idx] = w;
 }
 ```
 
