@@ -109,8 +109,8 @@ bool miller_rabin(i64 x) {
 
 #### factorization
 
-要求 $1\le n\le 2^{63}-1$；pollard_rho 仅用于合数，返回一个严格非平凡因子。
-factor 返回无序的质因数及指数，factor(1) 为空。
+要求 $1\le n\le 2^{63}-1$；pollard_rho 仅用于合数，执行一次随机搜索，返回一个大于 1 的因子，失败时返回 n。
+factor 通过 get_pf 重试并寻找质因子，返回无序的质因数及指数，factor(1) 为空。
 
 ```cpp
 i64 pollard_rho(i64 n) {
@@ -119,36 +119,34 @@ i64 pollard_rho(i64 n) {
   static std::mt19937_64 rng{std::random_device{}()};
   std::uniform_int_distribution<i64> dist(1, n - 1);
 
-  while (true) {
-    i64 c = dist(rng);
-    auto f = [&](i64 x) -> i64 {
-      return (i128(x) * x % n + c) % n;
-    };
+  i64 c = dist(rng);
+  auto f = [&](i64 x) -> i64 {
+    return (i128(x) * x % n + c) % n;
+  };
 
-    i64 x = 0, y = dist(rng), z = 0, g = 1;
-    i64 m = 1 << (std::__lg(n) / 5);
-    for (i64 r = 1; g == 1 && r <= (1 << 20); r <<= 1) {
-      x = y;
-      for (i64 i = 0; i < r; ++i)
+  i64 x = 0, y = dist(rng), z = 0, g = 1;
+  i64 m = 1 << (std::__lg(n) / 5);
+  for (i64 r = 1; g == 1 && r <= (1 << 20); r <<= 1) {
+    x = y;
+    for (i64 i = 0; i < r; ++i)
+      y = f(y);
+    for (i64 k = 0; k < r && g == 1; k += m) {
+      z = y;
+      i64 q = 1;
+      for (i64 i = 0; i < std::min(m, r - k); ++i) {
         y = f(y);
-      for (i64 k = 0; k < r && g == 1; k += m) {
-        z = y;
-        i64 q = 1;
-        for (i64 i = 0; i < std::min(m, r - k); ++i) {
-          y = f(y);
-          q = i128(q) * std::abs(x - y) % n;
-        }
-        g = std::gcd(q, n);
+        q = i128(q) * std::abs(x - y) % n;
       }
+      g = std::gcd(q, n);
     }
-    if (g == n) {
-      do {
-        z = f(z);
-        g = std::gcd(std::abs(x - z), n);
-      } while (g == 1);
-    }
-    if (g > 1 && g < n) return g;
   }
+  if (g == n) {
+    do {
+      z = f(z);
+      g = std::gcd(std::abs(x - z), n);
+    } while (g == 1);
+  }
+  return g == 1 ? n : g;
 }
 
 i64 get_pf(i64 n) {
