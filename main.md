@@ -42,11 +42,13 @@ i64 div_euclid(i64 a, i64 b) {
 
 #### exgcd
 
+要求 $a,b > -2^{63}$，且 $x,y$ 为不同的变量。返回非负的 $\gcd(a,b)$。
+
 ```cpp
 i64 exgcd(i64 a, i64 b, i64& x, i64& y) {
   if (b == 0) {
-    x = 1, y = 0;
-    return a;
+    x = a < 0 ? -1 : 1, y = 0;
+    return a < 0 ? -a : a;
   }
   i64 g = exgcd(b, a % b, y, x);
   y -= a / b * x;
@@ -54,13 +56,21 @@ i64 exgcd(i64 a, i64 b, i64& x, i64& y) {
 }
 ```
 
+设 $g=\gcd(a,b)>0$，且 $ax_0+by_0=g$。当 $g\mid c$ 时，$ax+by=c$ 的整数通解为：
+
 $$
-ax + by = c \Rightarrow
 \begin{cases}
-x = (x_0 + kb) \cdot \frac{c}{\gcd(a, b)}\\
-y = (y_0 - ka) \cdot \frac{c}{\gcd(a, b)}\\
+x = x_0 \cdot \frac{c}{g} + k \cdot \frac{b}{g}\\
+y = y_0 \cdot \frac{c}{g} - k \cdot \frac{a}{g}\\
 \end{cases}, k \in \mathbb{Z}
 $$
+
+证明：令 $(x_1,y_1)=(x_0c/g,y_0c/g)$ 为一组特解。任意解满足
+$a(x-x_1)+b(y-y_1)=0$。除以 $g$，由 $\gcd(a/g,b/g)=1$ 得
+$x-x_1=kb/g,\ y-y_1=-ka/g$（$a=0$ 或 $b=0$ 时直接验证）。反之代入原方程成立。
+
+若 $g\nmid c$，则无整数解。若 $a=b=0$，则仅当 $c=0$ 时有解，此时任意整数对都成立。
+计算特解、通解时注意乘法可能超出 i64 范围。
 
 #### miller rabin
 
@@ -99,17 +109,24 @@ bool miller_rabin(i64 x) {
 
 #### factorization
 
+要求 $1\le n\le 2^{63}-1$；pollard_rho 仅用于合数，执行一次随机搜索，返回一个大于 1 的因子，失败时返回 n。
+factor 通过 get_pf 重试并寻找质因子，返回无序的质因数及指数，factor(1) 为空。
+
 ```cpp
 i64 pollard_rho(i64 n) {
-  static std::mt19937 rng{std::random_device{}()};
+  assert(n > 1);
+  if (n % 2 == 0) return 2;
+  static std::mt19937_64 rng{std::random_device{}()};
+  std::uniform_int_distribution<i64> dist(1, n - 1);
 
-  i64 c = rng() % (n - 1) + 1;
-  auto f = [&](i64 x) {
+  i64 c = dist(rng);
+  auto f = [&](i64 x) -> i64 {
     return (i128(x) * x % n + c) % n;
   };
 
-  i64 x, y = 2, z = 1, g = 1, m = 1 << (std::__lg(n) / 5);
-  for (i64 r = 1; g == 1; r <<= 1) {
+  i64 x = 0, y = dist(rng), z = 0, g = 1;
+  i64 m = 1 << (std::__lg(n) / 5);
+  for (i64 r = 1; g == 1 && r <= (1 << 20); r <<= 1) {
     x = y;
     for (i64 i = 0; i < r; ++i)
       y = f(y);
@@ -129,20 +146,19 @@ i64 pollard_rho(i64 n) {
       g = std::gcd(std::abs(x - z), n);
     } while (g == 1);
   }
-  return g;
+  return g == 1 ? n : g;
 }
 
 i64 get_pf(i64 n) {
-  if (is_prime(n)) return n;
-  for (int i = 0; i < 100; ++i) {
-    i64 p = pollard_rho(n);
-    if (is_prime(p)) return p;
-    n = p;
+  assert(n > 1);
+  while (!miller_rabin(n)) {
+    n = pollard_rho(n);
   }
-  std::unreachable();
+  return n;
 }
 
 auto factor(i64 n) {
+  assert(n >= 1);
   std::vector<std::pair<i64, int>> res;
   for (int p = 2; p * p <= n && p < 100; ++p) {
     if (n % p)
@@ -165,7 +181,11 @@ auto factor(i64 n) {
 
 #### divisors
 
+要求 pf 中底数为互不相同的正质数、指数非负，且所有质因数幂的乘积可由 Int 表示。
+返回无序的正因数，空 pf 返回 {1}。
+
 ```cpp
+template <typename Int>
 auto get_divisors(const std::vector<std::pair<Int, int>>& pf) -> std::vector<Int> {
   std::vector<Int> res = {1};
   for (const auto& [p, e] : pf) {
